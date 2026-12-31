@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05040c">
+<title>演唱会座位模拟器</title>
+<style>
+:root{
+  --bg:#05040c; --txt:#f5f2ff; --sub:#9d96bd; --dim:#6e688c;
+  --pink:#ff2e88; --violet:#7c5cff; --cyan:#22e3ff; --gold:#ffc94d;
+  --line:rgba(255,255,255,.09); --card:rgba(255,255,255,.05);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#030209;color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{position:relative;width:100%;max-width:480px;height:100%;margin:0 auto;overflow:hidden;
+  background:radial-gradient(120% 55% at 50% 0%,#1c0f3a 0%,#0b0719 48%,#05040c 100%);
+  box-shadow:0 0 90px rgba(124,92,255,.18)}
+.page{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;
+  transform:translateY(14px);transition:opacity .28s ease,transform .28s ease}
+.page.active{opacity:1;pointer-events:auto;transform:none}
+
+/* ============ PICK PAGE ============ */
+.pick-head{padding:calc(18px + env(safe-area-inset-top)) 18px 6px;display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:11px;flex:0 0 auto;position:relative;
+  background:linear-gradient(135deg,var(--pink),var(--violet) 55%,var(--cyan));
+  box-shadow:0 6px 20px rgba(255,46,136,.4)}
+.logo::after{content:"";position:absolute;inset:9px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.92);border-right-color:transparent;transform:rotate(-30deg)}
+.pick-head h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.5px;
+  background:linear-gradient(90deg,#fff 10%,#ffd0e4 55%,#b9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pick-head p{margin:2px 0 0;font-size:11px;color:var(--sub);letter-spacing:.6px}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 16px calc(96px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.sec-title{display:flex;align-items:baseline;gap:8px;margin:14px 2px 8px}
+.sec-title b{font-size:14px;font-weight:700}
+.sec-title span{font-size:11px;color:var(--dim);letter-spacing:.4px}
+
+.venues{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none}
+.venues::-webkit-scrollbar{display:none}
+.vcard{flex:0 0 auto;width:118px;padding:11px 12px 10px;border-radius:18px;position:relative;cursor:pointer;
+  background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+  border:1px solid var(--line);transition:.2s;overflow:hidden}
+.vcard .vt{font-size:10px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+.vcard .vn{font-size:15px;font-weight:800;margin:5px 0 2px}
+.vcard .vc{font-size:11px;color:var(--sub)}
+.vcard .vcap{font-size:10px;color:var(--dim);margin-top:7px}
+.vcard.on{border-color:transparent;background:linear-gradient(160deg,rgba(255,46,136,.28),rgba(124,92,255,.22) 60%,rgba(34,227,255,.14));
+  box-shadow:0 0 0 1.5px rgba(255,90,170,.85),0 10px 26px rgba(255,46,136,.28)}
+.vcard.on .vt{color:#ffc6dd}
+
+.seg{display:flex;background:rgba(255,255,255,.055);border:1px solid var(--line);border-radius:14px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;color:var(--sub);font-size:12.5px;font-weight:600;
+  padding:8px 4px;border-radius:11px;font-family:inherit;cursor:pointer;transition:.18s;white-space:nowrap}
+.seg button.on{color:#fff;background:linear-gradient(135deg,var(--pink),var(--violet));box-shadow:0 4px 14px rgba(255,46,136,.35)}
+.seg button:disabled{opacity:.3}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.map-wrap{position:relative;padding:6px 6px 0}
+#mapCanvas{display:block;width:100%;height:332px;border-radius:18px;background:
+  radial-gradient(90% 80% at 50% 12%,rgba(124,92,255,.14),rgba(5,4,12,0) 70%)}
+.map-tag{position:absolute;left:14px;top:14px;font-size:10px;letter-spacing:1.2px;color:var(--dim);
+  padding:4px 9px;border-radius:999px;background:rgba(8,6,18,.6);border:1px solid var(--line)}
+.map-legend{display:flex;gap:12px;flex-wrap:wrap;padding:8px 14px 12px;font-size:11px;color:var(--sub)}
+.map-legend i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+.pick-panel{padding:14px 14px 16px;display:flex;flex-direction:column;gap:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:1px 1px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:7px 13px;border-radius:999px;font-size:12.5px;color:var(--sub);cursor:pointer;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);transition:.18s;font-family:inherit}
+.chip.on{color:#fff;border-color:transparent;background:linear-gradient(135deg,var(--pink),var(--violet));
+  box-shadow:0 4px 16px rgba(255,46,136,.35)}
+.chip.f.on{background:linear-gradient(135deg,#ff2e88,#ff7a45);box-shadow:0 4px 16px rgba(255,90,80,.35)}
+
+.sl-row{display:flex;align-items:center;gap:12px}
+.sl-row label{font-size:12px;color:var(--sub);width:26px;flex:0 0 auto}
+.sl-row input[type=range]{flex:1;accent-color:#ff4d9d;height:26px;background:transparent}
+.sl-val{width:58px;flex:0 0 auto;text-align:right;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.sl-val small{font-size:10px;font-weight:500;color:var(--dim);margin-left:2px}
+
+.picked{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:16px;
+  background:linear-gradient(120deg,rgba(255,46,136,.14),rgba(124,92,255,.12));border:1px solid rgba(255,120,190,.22)}
+.picked .pl{font-size:10px;letter-spacing:1px;color:#ffb7d3}
+.picked .pv{font-size:15px;font-weight:800;margin-top:3px}
+.dice{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;font-size:12.5px;font-weight:700;
+  padding:9px 13px;border-radius:13px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.dice:active{transform:scale(.96)}
+
+.cta{position:absolute;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:5}
+.cta button{width:100%;height:54px;border:0;border-radius:18px;cursor:pointer;font-family:inherit;
+  font-size:16px;font-weight:800;letter-spacing:1px;color:#fff;
+  background:linear-gradient(100deg,#ff2e88,#c04bff 55%,#5b8cff);
+  box-shadow:0 12px 34px rgba(255,46,136,.42),inset 0 1px 0 rgba(255,255,255,.35);transition:.15s}
+.cta button:active{transform:scale(.975)}
+.foot{font-size:10px;color:var(--dim);text-align:center;margin:12px 0 0;line-height:1.6}
+
+/* ============ VIEW PAGE ============ */
+#page-view{background:#05040c}
+#c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.v-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;
+  padding:calc(16px + env(safe-area-inset-top)) 14px 10px;z-index:4;pointer-events:none}
+.v-top>*{pointer-events:auto}
+.ibtn{width:38px;height:38px;flex:0 0 auto;border-radius:13px;border:1px solid var(--line);cursor:pointer;
+  background:rgba(14,10,28,.72);color:#fff;font-size:19px;line-height:1;display:grid;place-items:center;
+  backdrop-filter:blur(10px);font-family:inherit}
+.ibtn:active{transform:scale(.94)}
+.v-title{flex:1;min-width:0;padding:7px 12px;border-radius:14px;background:rgba(14,10,28,.62);
+  border:1px solid var(--line);backdrop-filter:blur(10px)}
+.v-title b{display:block;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-title span{display:block;font-size:10.5px;color:var(--sub);margin-top:2px;letter-spacing:.4px}
+
+.v-hint{position:absolute;left:50%;top:72px;transform:translateX(-50%);z-index:3;font-size:11px;color:rgba(255,255,255,.55);
+  padding:5px 12px;border-radius:999px;background:rgba(8,6,18,.5);border:1px solid rgba(255,255,255,.07);
+  white-space:nowrap;transition:opacity .6s;pointer-events:none}
+
+.v-panel{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;
+  background:rgba(13,9,26,.82);border:1px solid rgba(255,255,255,.1);border-radius:24px;
+  padding:12px 13px 12px;backdrop-filter:blur(18px);box-shadow:0 -10px 40px rgba(0,0,0,.45)}
+.v-score{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.ring{width:48px;height:48px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:conic-gradient(#ff2e88 0deg,rgba(255,255,255,.1) 0)}
+.ring::before{content:"";position:absolute;inset:3px;border-radius:50%;background:#0d0a1c}
+.ring b{position:relative;font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}
+.score-txt{flex:1;min-width:0}
+.score-txt b{display:block;font-size:14.5px;font-weight:800}
+.score-txt span{display:block;font-size:10.5px;color:var(--sub);margin-top:2px;line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.metric{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);border-radius:13px;padding:7px 4px 6px;text-align:center}
+.metric b{display:block;font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.metric span{display:block;font-size:9.5px;color:var(--dim);margin-top:2px;white-space:nowrap}
+.metric.warn b{color:var(--gold)}
+.ctrl-row{display:flex;gap:7px;align-items:center;margin-top:7px}
+.ctrl-row .seg{flex:1;padding:2px}
+.ctrl-row .seg button{padding:7px 2px;font-size:12px}
+.tg{flex:0 0 auto;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--dim);
+  font-size:11.5px;font-weight:600;padding:8px 9px;border-radius:11px;cursor:pointer;font-family:inherit;transition:.18s;white-space:nowrap}
+.tg.on{color:#fff;border-color:rgba(255,120,190,.5);background:rgba(255,46,136,.22)}
+.tg:active{transform:scale(.95)}
+@media (max-height:700px){
+  #mapCanvas{height:290px}
+  .v-panel{padding:10px 11px}
+  .metric b{font-size:13.5px}
+  .ring{width:42px;height:42px}
+  .ring b{font-size:15px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= PICK ================= -->
+  <section id="page-pick" class="page active">
+    <div class="pick-head">
+      <div class="logo"></div>
+      <div>
+        <h1>演唱会座位模拟器</h1>
+        <p>开票前，先「坐」到那个位置看一眼</p>
+      </div>
+    </div>
+
+    <div class="scroll" id="pickScroll">
+      <div class="sec-title"><b>选择场馆</b><span>VENUE</span></div>
+      <div class="venues" id="venueRow"></div>
+
+      <div class="sec-title"><b>舞台形式</b><span>STAGE</span></div>
+      <div class="seg" id="layoutSeg"></div>
+
+      <div class="sec-title"><b>2D 座位图</b><span>点击色块选择区域</span></div>
+      <div class="card">
+        <div class="map-wrap">
+          <canvas id="mapCanvas"></canvas>
+          <div class="map-tag" id="mapTag">TOP VIEW</div>
+        </div>
+        <div class="map-legend" id="mapLegend"></div>
+      </div>
+
+      <div class="sec-title"><b>选排 · 选座</b><span>SEAT</span></div>
+      <div class="card pick-panel">
+        <div class="chips" id="secChips"></div>
+        <div class="picked">
+          <div>
+            <div class="pl">当前座位</div>
+            <div class="pv" id="pickedLabel">内场A区 · 第4排 · 第18座</div>
+          </div>
+          <button class="dice" id="btnDice">🎲 随机选座</button>
+        </div>
+        <div class="sl-row">
+          <label>排</label>
+          <input type="range" id="rowRange" min="1" max="10" value="4">
+          <div class="sl-val"><span id="rowVal">4</span><small>排</small></div>
+        </div>
+        <div class="sl-row">
+          <label>座</label>
+          <input type="range" id="seatRange" min="1" max="40" value="18">
+          <div class="sl-val"><span id="seatVal">18</span><small>座</small></div>
+        </div>
+      </div>
+      <p class="foot">场馆尺寸、座位排布与遮挡为参数化示意估算<br>不替代场馆官方座位图，仅供选座参考</p>
+    </div>
+
+    <div class="cta"><button id="btnEnter">进入第一人称视角 →</button></div>
+  </section>
+
+  <!-- ================= VIEW ================= -->
+  <section id="page-view" class="page">
+    <canvas id="c3d"></canvas>
+    <div class="v-top">
+      <button class="ibtn" id="btnBack" aria-label="返回">‹</button>
+      <div class="v-title"><b id="vSeat">内场A区 · 第4排 · 第18座</b><span id="vSub">鸟巢 · 三面台</span></div>
+      <button class="ibtn" id="btnReset" aria-label="回正">⟲</button>
+    </div>
+    <div class="v-hint" id="vHint">拖动画面环顾四周 · 双指点击回正</div>
+
+    <div class="v-panel">
+      <div class="v-score">
+        <div class="ring" id="scoreRing"><b id="scoreNum">86</b></div>
+        <div class="score-txt"><b id="scoreLabel">黄金位</b><span id="scoreDesc">距离与角度均衡，观演体验出色</span></div>
+      </div>
+      <div class="metrics">
+        <div class="metric"><b id="mDist">32</b><span>米 · 距舞台</span></div>
+        <div class="metric"><b id="mAngle">12°</b><span>水平偏角</span></div>
+        <div class="metric"><b id="mPerson">8.4%</b><span>人物占画面</span></div>
+        <div class="metric" id="mOccBox"><b id="mOcc">低</b><span>遮挡风险</span></div>
+      </div>
+      <div class="ctrl-row">
+        <div class="seg" id="zoomSeg">
+          <button data-z="1" class="on">1×</button><button data-z="2">2×</button><button data-z="5">5×</button><button data-z="10">10×</button>
+        </div>
+        <div class="seg" id="arSeg">
+          <button data-ar="1.7777778" class="on">16:9</button><button data-ar="1.3333333">4:3</button><button data-ar="1">1:1</button>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <div class="seg" id="poseSeg">
+          <button data-pose="sit" class="on">坐姿</button><button data-pose="stand">站姿</button>
+        </div>
+        <button class="tg on" id="tgPhone">📱 举手机</button>
+        <button class="tg on" id="tgStick">💡 灯牌</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ============================================================
+   UTILS
+============================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rad = d => d * Math.PI / 180;
+const TAU = Math.PI * 2;
+function mulberry32(a){ return function(){ a|=0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1|a); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14) >>> 0) / 4294967296; }; }
+
+/* ============================================================
+   VENUE DATA
+   field: 内场矩形 {w 宽, len 深, start 距舞台前缘}
+   stage: 主舞台 {w 宽, d 深, h 台高, screenH 屏高, screenZ 屏离台面高}
+   ell:   看台内圈椭圆半轴 {a 横向, b 纵向}
+   tiers: 看台层 [{rows 排数, rise 每排升高, z0 首排高, gap 与下一层高差}]
+============================================================ */
+const VENUES = [
+  { id:'birdnest', name:'鸟巢', full:'国家体育场·鸟巢', city:'北京', type:'stadium', typeName:'体育场', cap:'9.1万座', hue:335,
+    field:{w:68, len:100, start:6}, stage:{w:62, d:22, h:1.8, screenH:11.5, screenZ:2.8},
+    ell:{a:52, b:73}, delta:100, tiers:[{rows:16, rise:0.34, z0:1.9, gap:2.6},{rows:20, rise:0.42, gap:3.2}],
+    tierSec:[12, 14], sideScreen:true, beamCount:10 },
+  { id:'shanghai', name:'上海体育场', full:'上海体育场·八万人', city:'上海', type:'stadium', typeName:'体育场', cap:'8万座', hue:14,
+    field:{w:66, len:98, start:6}, stage:{w:60, d:20, h:1.8, screenH:10.5, screenZ:2.6},
+    ell:{a:51, b:71}, delta:98, tiers:[{rows:14, rise:0.33, z0:1.8, gap:2.4},{rows:18, rise:0.40, gap:3.0}],
+    tierSec:[12, 14], sideScreen:true, beamCount:10 },
+  { id:'wukesong', name:'五棵松', full:'五棵松体育馆·凯迪拉克中心', city:'北京', type:'arena', typeName:'体育馆', cap:'1.8万座', hue:258,
+    field:{w:40, len:56, start:5}, stage:{w:36, d:14, h:1.5, screenH:7.5, screenZ:2.2},
+    ell:{a:34, b:38}, delta:100, tiers:[{rows:13, rise:0.42, z0:2.2, gap:2.2},{rows:9, rise:0.50, gap:2.6}],
+    tierSec:[10, 12], sideScreen:false, beamCount:8 },
+  { id:'hongkong', name:'红馆', full:'香港体育馆·红磡', city:'中国香港', type:'arena', typeName:'体育馆', cap:'1.25万座', hue:38,
+    field:{w:34, len:46, start:4}, stage:{w:30, d:12, h:1.4, screenH:6.5, screenZ:2.0},
+    ell:{a:29, b:31}, delta:100, tiers:[{rows:11, rise:0.44, z0:2.4, gap:2.0},{rows:8, rise:0.50, gap:2.4},{rows:7, rise:0.50, gap:2.4}],
+    tierSec:[10, 12, 12], sideScreen:false, beamCount:8 },
+  { id:'shenzhen', name:'春茧', full:'深圳湾体育中心·春茧', city:'深圳', type:'arena', typeName:'体育馆', cap:'1.3万座', hue:188,
+    field:{w:42, len:58, start:5}, stage:{w:38, d:14, h:1.5, screenH:8.5, screenZ:2.2},
+    ell:{a:35, b:40}, delta:102, tiers:[{rows:14, rise:0.40, z0:2.2, gap:2.2},{rows:10, rise:0.48, gap:2.4}],
+    tierSec:[12, 12], sideScreen:false, beamCount:8 },
+  { id:'livehouse', name:'Livehouse', full:'Livehouse·站坑', city:'任意城市', type:'livehouse', typeName:'Livehouse', cap:'1,500人', hue:330,
+    field:{w:20, len:16, start:2}, stage:{w:14, d:6, h:1.0, screenH:3.6, screenZ:1.6},
+    ell:null, delta:0, tiers:[], tierSec:[], sideScreen:false, beamCount:6 }
+];
+const LAYOUTS = [ {id:'three', name:'三面台'}, {id:'runway', name:'延伸台'}, {id:'center', name:'四面台'} ];
+const LAYOUT_NAME = { three:'三面台', runway:'延伸台', center:'四面台' };
+const SEAT_PITCH = 0.56, ROW_STEP_FIELD = 1.0, ROW_STEP_STAND = 0.92;
+const TIER_COLORS = ['#ff2e88','#7c5cff','#22e3ff','#ffc94d'];
+
+/* ============================================================
+   STATE
+============================================================ */
+const state = {
+  venueIdx:0, layout:'three', geo:null, secIdx:0, row:0, seat:0,
+  zoom:1, aspect:16/9, aspectLabel:'16:9', stand:false, phones:true, sticks:true,
+  yawOff:0, pitchOff:0, viewActive:false
+};
+let scene = null; // { prims, lights, eye }
+
+/* ============================================================
+   GEOMETRY BUILD
+============================================================ */
+function buildVenue(v, layout){
+  const f = v.field, C = f.start + f.len/2;
+  const geo = { venue:v, layout, C, sections:[], stage:null };
+  let stage;
+
+  if(layout === 'center'){
+    const S = Math.round(Math.min(f.w*0.34, f.len*0.28, 16));
+    stage = { type:'center', cx:0, cy:C, half:S, h:v.stage.h, screenH:v.stage.screenH };
+    geo.stage = stage;
+    const nX = Math.floor(f.w/SEAT_PITCH), nY = Math.floor(f.len/SEAT_PITCH);
+    const rowsFront = Math.max(1, Math.floor((f.len/2 - S)/ROW_STEP_FIELD));
+    const rowsSide  = Math.max(1, Math.floor((f.w/2 - S)/ROW_STEP_FIELD));
+    const xL = -f.w/2 + (f.w - nX*SEAT_PITCH)/2 + SEAT_PITCH/2;
+    const yF = C - f.len/2 + (f.len - nY*SEAT_PITCH)/2 + SEAT_PITCH/2;
+    geo.sections.push({id:'FA', code:'A区', name:'内场A区·前', kind:'field', tier:0, x0:xL, y0:C-S-0.5, dxRow:0, dyRow:-ROW_STEP_FIELD, dxSeat:SEAT_PITCH, dySeat:0, rows:rowsFront, seats:nX, z0:0, rise:0});
+    geo.sections.push({id:'FC', code:'C区', name:'内场C区·后', kind:'field', tier:0, x0:xL, y0:C+S+0.5, dxRow:0, dyRow:ROW_STEP_FIELD, dxSeat:SEAT_PITCH, dySeat:0, rows:rowsFront, seats:nX, z0:0, rise:0});
+    geo.sections.push({id:'FB', code:'B区', name:'内场B区·左', kind:'field', tier:0, x0:-S-0.5, y0:yF, dxRow:-ROW_STEP_FIELD, dyRow:0, dxSeat:0, dySeat:SEAT_PITCH, rows:rowsSide, seats:nY, z0:0, rise:0});
+    geo.sections.push({id:'FD', code:'D区', name:'内场D区·右', kind:'field', tier:0, x0:S+0.5, y0:yF, dxRow:ROW_STEP_FIELD, dyRow:0, dxSeat:0, dySeat:SEAT_PITCH, rows:rowsSide, seats:nY, z0:0, rise:0});
+  } else {
+    stage = { type:'front', w:v.stage.w, d:v.stage.d, h:v.stage.h, screenH:v.stage.screenH, screenZ:v.stage.screenZ, runway:null };
+    if(layout === 'runway'){
+      stage.runway = { w: clamp(f.w*0.12, 4, 7), len: Math.round(f.len*0.44) };
+    }
+    geo.stage = stage;
+    const fracs = layout === 'runway'
+      ? [[0,0.36,'A','前区'],[0.36,0.68,'B','中区'],[0.68,1,'C','后区']]
+      : [[0,0.42,'A','前区'],[0.42,0.74,'B','中区'],[0.74,1,'C','后区']];
+    const nSeats = Math.floor(f.w/SEAT_PITCH);
+    const xL = -f.w/2 + (f.w - nSeats*SEAT_PITCH)/2 + SEAT_PITCH/2;
+    fracs.forEach(([a,b,code,label])=>{
+      const rows = Math.max(1, Math.floor(f.len*(b-a)/ROW_STEP_FIELD));
+      const sec = { id:'F'+code, code:code+'区', name:'内场'+code+'区', label, kind:'field', tier:0,
+        x0:xL, y0:f.start + f.len*a + 0.5, dxRow:0, dyRow:ROW_STEP_FIELD, dxSeat:SEAT_PITCH, dySeat:0,
+        rows, seats:nSeats, z0:0, rise:0 };
+      if(stage.runway){
+        const rw = stage.runway.w/2 + 1.7, rl0 = stage.runway.len, rl = rl0 + 1.6;
+        sec.valid = (x,y)=> !( (Math.abs(x) < rw && y < rl) || Math.hypot(x, y - rl0) < rw*0.95 );
+      }
+      geo.sections.push(sec);
+    });
+  }
+
+  /* stands */
+  if(v.ell && v.tiers && v.tiers.length){
+    const span = layout === 'center' ? 360 : v.delta*2;
+    const start = layout === 'center' ? -90 : -90 - v.delta;
+    let a = v.ell.a, b = v.ell.b, z0 = v.tiers[0].z0;
+    const excl = layout !== 'center';
+    v.tiers.forEach((t, ti)=>{
+      const secN = v.tierSec[ti] || 12;
+      const secSpan = span / secN;
+      const tierName = ['一层看台','二层看台','三层看台'][ti] || ((ti+1)+'层看台');
+      const kept = [];
+      for(let i=0;i<secN;i++){
+        const th0 = rad(start + i*secSpan), th1 = rad(start + (i+1)*secSpan);
+        const thm = (th0+th1)/2;
+        if(excl){
+          const mx = a*Math.cos(thm), my = C + b*Math.sin(thm);
+          if(my < v.field.start + 1 && Math.abs(mx) < v.stage.w/2 + 2) continue;
+        }
+        const aMid = a + t.rows*0.5*ROW_STEP_STAND, bMid = b + t.rows*0.5*ROW_STEP_STAND;
+        const arc = rad(secSpan) * Math.hypot(aMid*Math.sin(thm), bMid*Math.cos(thm));
+        const seats = clamp(Math.round(arc/0.58), 6, 46);
+        kept.push({ th0, th1, thm, seats });
+      }
+      kept.forEach((k, i)=>{
+        const num = (ti+1)*100 + i + 1;
+        geo.sections.push({ id:'S'+(ti+1)+'_'+i, code:String(num), name:tierName+' '+num+'区', kind:'arc',
+          tier:ti+1, a, b, C, th0:k.th0, th1:k.th1, thm:k.thm, rows:t.rows, seats:k.seats, rowStep:ROW_STEP_STAND, z0, rise:t.rise });
+      });
+      z0 = z0 + t.rows*t.rise + (t.gap || 2.2);
+      a = a + t.rows*ROW_STEP_STAND + 1.4;
+      b = b + t.rows*ROW_STEP_STAND + 1.4;
+    });
+    geo.outerA = a - 1.4; geo.outerB = b - 1.4;
+  } else {
+    geo.outerA = f.w/2 + 4; geo.outerB = f.len/2 + 4;
+  }
+  geo.sections.forEach(s => s.count = s.rows * s.seats);
+
+  /* bounds */
+  let minx=1e9, maxx=-1e9, miny=1e9, maxy=-1e9;
+  geo.sections.forEach(s=>{
+    for(const [r,k] of [[0,0],[0,s.seats-1],[s.rows-1,0],[s.rows-1,s.seats-1]]){
+      const p = seatPos(s, r, k);
+      minx = Math.min(minx,p.x); maxx = Math.max(maxx,p.x); miny = Math.min(miny,p.y); maxy = Math.max(maxy,p.y);
+    }
+  });
+  miny = Math.min(miny, -(stage.d || 0) - 3);
+  maxy = Math.max(maxy, C + (stage.half || 0) + 2);
+  geo.bounds = {minx:minx-3, maxx:maxx+3, miny:miny-2, maxy:maxy+3};
+  return geo;
+}
+
+function seatPos(sec, r, s){
+  if(sec.kind === 'arc'){
+    const t = sec.th0 + (s + 0.5)/sec.seats * (sec.th1 - sec.th0);
+    const aa = sec.a + r*sec.rowStep, bb = sec.b + r*sec.rowStep;
+    return { x: aa*Math.cos(t), y: sec.C + bb*Math.sin(t), z: sec.z0 + r*sec.rise };
+  }
+  return { x: sec.x0 + r*sec.dxRow + s*sec.dxSeat, y: sec.y0 + r*sec.dyRow + s*sec.dySeat, z: sec.z0 + r*sec.rise };
+}
+function seatOk(sec, r, s){
+  if(!sec.valid) return true;
+  const p = seatPos(sec, r, s);
+  return sec.valid(p.x, p.y);
+}
+function normalizeSeat(){
+  const sec = state.geo.sections[state.secIdx];
+  state.row = clamp(state.row, 0, sec.rows-1);
+  state.seat = clamp(state.seat, 0, sec.seats-1);
+  if(seatOk(sec, state.row, state.seat)) return;
+  for(let d=1; d<sec.seats; d++){
+    if(state.seat-d >= 0 && seatOk(sec, state.row, state.seat-d)){ state.seat -= d; return; }
+    if(state.seat+d < sec.seats && seatOk(sec, state.row, state.seat+d)){ state.seat += d; return; }
+  }
+  for(let r=state.row+1; r<sec.rows; r++){ if(seatOk(sec, r, state.seat)){ state.row = r; return; } }
+}
+
+function stageFocus(geo){
+  const st = geo.stage;
+  if(st.type === 'center') return { x:0, y:st.cy, z:st.h + 2.4 };
+  return { x:0, y:-st.d*0.35, z:st.h + 2.2 };
+}
+function seatLabel(){
+  const sec = state.geo.sections[state.secIdx];
+  return sec.name + ' · 第' + (state.row+1) + '排 · ' + (state.seat+1) + '座';
+}
+
+/* ============================================================
+   METRICS
+============================================================ */
+function getMetrics(){
+  const geo = state.geo, sec = geo.sections[state.secIdx];
+  const p = seatPos(sec, state.row, state.seat);
+  const eyeH = state.stand ? 1.62 : 1.20;
+  const eye = { x:p.x, y:p.y, z:p.z + eyeH };
+  const F = stageFocus(geo);
+  const dx = F.x-eye.x, dy = F.y-eye.y, dz = F.z-eye.z;
+  const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+  const horiz = Math.hypot(dx, dy);
+  /* deviation from inward normal */
+  let nx, ny;
+  if(sec.kind === 'arc'){ const l = Math.hypot(0-p.x, geo.C-p.y)||1; nx = (0-p.x)/l; ny = (geo.C-p.y)/l; }
+  else if(geo.stage.type === 'center'){ const l = Math.hypot(geo.C-p.y, 0-p.x)||1; nx = (0-p.x)/l; ny = (geo.C-p.y)/l; }
+  else { nx = 0; ny = -1; }
+  const vx = dx/horiz, vy = dy/horiz;
+  const dev = Math.acos(clamp(nx*vx + ny*vy, -1, 1)) * 180/Math.PI;
+  const elev = Math.atan2(dz, horiz) * 180/Math.PI;
+  /* occlusion heuristic */
+  let occ;
+  if(sec.kind === 'arc'){
+    occ = clamp(state.row * 0.55 + (state.row === 0 ? 4 : 0), 0, 18);
+  } else if(geo.venue.type === 'livehouse'){
+    occ = clamp(state.row * 1.25, 0, 55);
+  } else {
+    occ = state.stand ? clamp(state.row * 1.1, 0, 42) : clamp(state.row * 2.4, 0, 80);
+  }
+  const occLevel = occ < 12 ? '低' : occ < 34 ? '中' : '高';
+  /* score */
+  const dScore = 100 * Math.exp(-dist/78);
+  const aScore = clamp(100 - dev*1.15, 0, 100);
+  const oScore = 100 - occ*0.85;
+  const sScore = clamp(100 - Math.abs(dist - 32)*0.42, 0, 100);
+  const score = Math.round(clamp(0.45*dScore + 0.25*aScore + 0.20*oScore + 0.10*sScore, 1, 99));
+  let label, desc;
+  if(score >= 86){ label = '神席 · 零距离'; desc = '离舞台极近，肉眼直出大片，注意保护耳朵'; }
+  else if(score >= 76){ label = '黄金位'; desc = '距离与角度均衡，观演和拍摄都很舒服'; }
+  else if(score >= 66){ label = '优质观演区'; desc = '看得清、听得爽，性价比很高'; }
+  else if(score >= 54){ label = '性价比之选'; desc = '视野开阔，用大屏和氛围补足距离'; }
+  else if(score >= 42){ label = '氛围感拉满'; desc = '离舞台较远，适合享受全场大合唱'; }
+  else { label = '远眺 · 看大屏组'; desc = '距离较远，建议带上望远镜或专注看大屏'; }
+  if(occ >= 34 && score >= 60){ desc = '注意：前排遮挡较明显，可考虑靠过道或更高排数'; }
+  return { p, eye, F, dist, horiz, dev, elev, occ, occLevel, score, label, desc, dScore, aScore, oScore, sScore };
+}
+
+/* ============================================================
+   2D MAP
+============================================================ */
+const mapCanvas = $('mapCanvas'), mctx = mapCanvas.getContext('2d');
+let mapT = { scale:1, ox:0, oy:0 };
+
+function secPoly(sec){
+  if(sec.kind === 'arc'){
+    const N = 8, pts = [];
+    const aO = sec.a + sec.rows*sec.rowStep, bO = sec.b + sec.rows*sec.rowStep;
+    for(let i=0;i<=N;i++){ const t = sec.th0 + (sec.th1-sec.th0)*i/N; pts.push([sec.a*Math.cos(t), sec.C + sec.b*Math.sin(t)]); }
+    for(let i=N;i>=0;i--){ const t = sec.th0 + (sec.th1-sec.th0)*i/N; pts.push([aO*Math.cos(t), sec.C + bO*Math.sin(t)]); }
+    return pts;
+  }
+  return [[0,0],[sec.seats-1,0],[sec.seats-1,sec.rows-1],[0,sec.rows-1]].map(([s,r])=>{
+    const p = seatPos(sec, r, s); return [p.x, p.y];
+  });
+}
+function pointInPoly(px, py, poly){
+  let inside = false;
+  for(let i=0, j=poly.length-1; i<poly.length; j=i++){
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if(((yi > py) !== (yj > py)) && (px < (xj-xi)*(py-yi)/(yj-yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function drawMap(){
+  const W = mapCanvas.clientWidth, H = mapCanvas.clientHeight;
+  if(!W || !H) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  mapCanvas.width = Math.round(W*dpr); mapCanvas.height = Math.round(H*dpr);
+  mctx.setTransform(dpr,0,0,dpr,0,0);
+  mctx.clearRect(0,0,W,H);
+
+  const geo = state.geo, b = geo.bounds, st = geo.stage;
+  const pad = 10;
+  const scale = Math.min((W-pad*2)/(b.maxx-b.minx), (H-pad*2)/(b.maxy-b.miny));
+  const ox = W/2 - (b.minx+b.maxx)/2*scale;
+  const oy = H/2 - (b.miny+b.maxy)/2*scale;
+  mapT = {scale, ox, oy};
+  const X = x => ox + x*scale, Y = y => oy + y*scale;
+
+  /* sections */
+  const secs = geo.sections;
+  secs.forEach((sec, i)=>{
+    const poly = secPoly(sec);
+    const on = i === state.secIdx;
+    const tier = sec.tier;
+    const base = TIER_COLORS[tier] || '#7c5cff';
+    mctx.beginPath();
+    poly.forEach(([x,y], k)=>{ k ? mctx.lineTo(X(x), Y(y)) : mctx.moveTo(X(x), Y(y)); });
+    mctx.closePath();
+    mctx.fillStyle = hexA(base, on ? 0.42 : (sec.kind === 'field' ? 0.20 : 0.16));
+    mctx.fill();
+    mctx.lineWidth = on ? 1.8 : 1;
+    mctx.strokeStyle = on ? 'rgba(255,255,255,.95)' : hexA(base, 0.55);
+    if(on){ mctx.shadowColor = base; mctx.shadowBlur = 12; }
+    mctx.stroke();
+    mctx.shadowBlur = 0;
+    /* label */
+    let cx = 0, cy = 0; poly.forEach(p=>{ cx += p[0]; cy += p[1]; });
+    cx /= poly.length; cy /= poly.length;
+    let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+    poly.forEach(p=>{ minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]); });
+    const wpx = (maxX-minX)*scale, hpx = (maxY-minY)*scale;
+    if(wpx > 24 && hpx > 15){
+      mctx.font = (on ? '800 ' : '700 ') + (sec.kind === 'field' ? 11 : 9.5) + 'px system-ui,sans-serif';
+      mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+      mctx.fillStyle = on ? '#fff' : hexA(base, 0.92);
+      mctx.fillText(sec.code, X(cx), Y(cy));
+    }
+  });
+
+  /* stage */
+  mctx.save();
+  mctx.shadowColor = 'rgba(255,46,136,.75)'; mctx.shadowBlur = 18;
+  const grad = mctx.createLinearGradient(X(-10), Y(0), X(10), Y(10));
+  grad.addColorStop(0,'#ff2e88'); grad.addColorStop(0.55,'#c04bff'); grad.addColorStop(1,'#5b8cff');
+  mctx.fillStyle = grad;
+  if(st.type === 'center'){
+    const S = st.half;
+    rr(mctx, X(-S), Y(st.cy-S), S*2*scale, S*2*scale, 6); mctx.fill();
+  } else {
+    const hw = st.w/2;
+    rr(mctx, X(-hw), Y(-st.d), st.w*scale, st.d*scale, 5); mctx.fill();
+    if(st.runway){
+      const rw = st.runway.w/2;
+      mctx.fillStyle = 'rgba(200,110,255,.9)';
+      rr(mctx, X(-rw), Y(0), rw*2*scale, st.runway.len*scale, 3); mctx.fill();
+    }
+  }
+  mctx.restore();
+  mctx.fillStyle = '#fff';
+  mctx.font = '800 10px system-ui,sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+  if(st.type === 'center') mctx.fillText('舞台', X(0), Y(st.cy));
+  else mctx.fillText('舞 台', X(0), Y(-st.d*0.52));
+
+  /* selected seat */
+  const sec = secs[state.secIdx];
+  const sp = seatPos(sec, state.row, state.seat);
+  const sx = X(sp.x), sy = Y(sp.y);
+  const F = stageFocus(geo);
+  /* view wedge */
+  const ang = Math.atan2(Y(F.y)-sy, X(F.x)-sx);
+  const wl = 46;
+  const wg = mctx.createLinearGradient(sx, sy, sx+Math.cos(ang)*wl, sy+Math.sin(ang)*wl);
+  wg.addColorStop(0,'rgba(34,227,255,.55)'); wg.addColorStop(1,'rgba(34,227,255,0)');
+  mctx.fillStyle = wg;
+  mctx.beginPath(); mctx.moveTo(sx, sy);
+  mctx.lineTo(sx + Math.cos(ang-0.26)*wl, sy + Math.sin(ang-0.26)*wl);
+  mctx.lineTo(sx + Math.cos(ang+0.26)*wl, sy + Math.sin(ang+0.26)*wl);
+  mctx.closePath(); mctx.fill();
+
+  mctx.save();
+  mctx.shadowColor = '#22e3ff'; mctx.shadowBlur = 14;
+  mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc(sx, sy, 4.2, 0, TAU); mctx.fill();
+  mctx.strokeStyle = 'rgba(34,227,255,.95)'; mctx.lineWidth = 1.6;
+  mctx.beginPath(); mctx.arc(sx, sy, 8.5, 0, TAU); mctx.stroke();
+  mctx.restore();
+  /* "you" tag */
+  mctx.font = '700 9px system-ui,sans-serif'; mctx.textAlign = 'left'; mctx.textBaseline = 'middle';
+  const tx = sx + 13, ty = sy - 10;
+  const tw = mctx.measureText('你在这').width + 10;
+  mctx.fillStyle = 'rgba(8,6,18,.8)';
+  rr(mctx, tx, ty-8, tw, 16, 8); mctx.fill();
+  mctx.fillStyle = '#8ff0ff'; mctx.fillText('你在这', tx+5, ty);
+}
+function hexA(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n>>16)&255) + ',' + ((n>>8)&255) + ',' + (n&255) + ',' + a + ')';
+}
+function rr(ctx, x, y, w, h, r){
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y); ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h); ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r); ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+/* ============================================================
+   PICK UI
+============================================================ */
+function renderVenueRow(){
+  const row = $('venueRow');
+  row.innerHTML = VENUES.map((v,i)=>`
+    <div class="vcard ${i===state.venueIdx?'on':''}" data-i="${i}">
+      <div class="vt">${v.typeName}</div>
+      <div class="vn">${v.name}</div>
+      <div class="vc">${v.city}</div>
+      <div class="vcap">${v.cap}</div>
+    </div>`).join('');
+  row.querySelectorAll('.vcard').forEach(el=>{
+    el.onclick = ()=>{ selectVenue(+el.dataset.i); };
+  });
+}
+function renderLayoutSeg(){
+  const v = VENUES[state.venueIdx];
+  const allow = v.type === 'livehouse' ? ['three','runway'] : ['three','runway','center'];
+  if(!allow.includes(state.layout)) state.layout = 'three';
+  $('layoutSeg').innerHTML = LAYOUTS.map(l=>`
+    <button data-l="${l.id}" class="${state.layout===l.id?'on':''}" ${allow.includes(l.id)?'':'disabled'}>${l.name}</button>`).join('');
+  $('layoutSeg').querySelectorAll('button').forEach(b=>{
+    b.onclick = ()=>{ if(b.disabled) return; selectLayout(b.dataset.l); };
+  });
+}
+function renderLegend(){
+  const geo = state.geo;
+  const tiers = [...new Set(geo.sections.filter(s=>s.kind==='arc').map(s=>s.tier))].sort();
+  let html = `<span><i style="background:${TIER_COLORS[0]}"></i>内场</span>`;
+  tiers.forEach(t=>{
+    html += `<span><i style="background:${TIER_COLORS[t]}"></i>${['一层看台','二层看台','三层看台'][t-1]||t+'层看台'}</span>`;
+  });
+  html += `<span style="color:#6e688c">· 点击色块切换区域</span>`;
+  $('mapLegend').innerHTML = html;
+}
+function renderChips(){
+  const geo = state.geo;
+  const wrap = $('secChips');
+  wrap.innerHTML = geo.sections.map((s,i)=>{
+    const cls = (i===state.secIdx?'on ':'') + (s.kind==='field'?'f ':'');
+    const col = TIER_COLORS[s.tier] || '#7c5cff';
+    const style = i===state.secIdx ? '' : `style="border-color:${hexA(col,.35)}"`;
+    return `<button class="chip ${cls}" data-i="${i}" ${style}>${s.kind==='field' ? s.name : s.code}</button>`;
+  }).join('');
+  wrap.querySelectorAll('.chip').forEach(el=>{
+    el.onclick = ()=>{ selectSection(+el.dataset.i); };
+  });
+  const on = wrap.querySelector('.chip.on');
+  if(on && on.scrollIntoView) on.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
+}
+function updatePickUI(){
+  const sec = state.geo.sections[state.secIdx];
+  $('pickedLabel').textContent = seatLabel();
+  $('rowRange').max = sec.rows; $('rowRange').value = state.row + 1; $('rowVal').textContent = state.row + 1;
+  $('seatRange').max = sec.seats; $('seatRange').value = state.seat + 1; $('seatVal').textContent = state.seat + 1;
+  $('mapTag').textContent = 'TOP VIEW · ' + VENUES[state.venueIdx].name + ' · ' + LAYOUT_NAME[state.layout];
+  drawMap();
+}
+function renderAllPick(){
+  renderLegend(); renderChips(); updatePickUI();
+}
+function selectVenue(i){
+  state.venueIdx = i;
+  renderVenueRow(); renderLayoutSeg();
+  rebuild(true);
+}
+function selectLayout(l){
+  state.layout = l;
+  renderLayoutSeg();
+  rebuild(true);
+}
+function selectSection(i){
+  const sec = state.geo.sections[i];
+  state.secIdx = i;
+  state.row = Math.min(sec.rows > 6 ? 3 : 1, sec.rows-1);
+  state.seat = Math.floor(sec.seats/2);
+  normalizeSeat();
+  renderChips(); updatePickUI();
+  if(state.viewActive) enterView(); // refresh scene if open
+}
+function rebuild(resetSel){
+  const v = VENUES[state.venueIdx];
+  state.geo = buildVenue(v, state.layout);
+  if(resetSel){
+    const idx = state.geo.sections.findIndex(s=>s.id==='FA');
+    state.secIdx = idx >= 0 ? idx : 0;
+    const sec = state.geo.sections[state.secIdx];
+    state.row = Math.min(sec.rows > 10 ? 7 : 3, sec.rows-1);
+    state.seat = Math.floor(sec.seats/2);
+    normalizeSeat();
+  }
+  renderAllPick();
+}
+
+/* map tap */
+function mapTap(clientX, clientY){
+  const rect = mapCanvas.getBoundingClientRect();
+  const px = (clientX - rect.left - mapT.ox)/mapT.scale;
+  const py = (clientY - rect.top - mapT.oy)/mapT.scale;
+  const secs = state.geo.sections;
+  for(let i=secs.length-1; i>=0; i--){
+    if(pointInPoly(px, py, secPoly(secs[i]))){ selectSection(i); return; }
+  }
+}
+mapCanvas.addEventListener('click', e=>{ mapTap(e.clientX, e.clientY); });
+
+/* sliders */
+$('rowRange').addEventListener('input', e=>{
+  state.row = +e.target.value - 1;
+  normalizeSeat();
+  updatePickUI();
+});
+$('seatRange').addEventListener('input', e=>{
+  state.seat = +e.target.value - 1;
+  normalizeSeat();
+  updatePickUI();
+});
+$('btnDice').onclick = ()=>{
+  const secs = state.geo.sections;
+  const si = Math.floor(Math.random()*secs.length);
+  const sec = secs[si];
+  state.secIdx = si;
+  state.row = Math.floor(Math.random()*sec.rows);
+  state.seat = Math.floor(Math.random()*sec.seats);
+  normalizeSeat();
+  renderChips(); updatePickUI();
+  $('btnDice').animate([{transform:'rotate(0) scale(1)'},{transform:'rotate(360deg) scale(1.08)'},{transform:'rotate(360deg) scale(1)'}],{duration:420});
+};
+
+/* ============================================================
+   3D ENGINE
+============================================================ */
+const c3d = $('c3d'), ctx3d = c3d.getContext('2d');
+const screenTex = document.createElement('canvas');
+screenTex.width = 480; screenTex.height = 240;
+const screenTexCtx = screenTex.getContext('2d');
+let dpr3 = 1, lastFrame = 0;
+
+function buildScene(){
+  const geo = state.geo, sec = geo.sections[state.secIdx];
+  const sp = seatPos(sec, state.row, state.seat);
+  const eye = { x:sp.x, y:sp.y, z: sp.z + (state.stand ? 1.62 : 1.20) };
+  const st = geo.stage;
+  const prims = [], lights = [];
+  const Q = (pts, fill, extra) => prims.push(Object.assign({ kind:'q', pts, fill }, extra||{}));
+
+  if(st.type === 'front'){
+    const hw = st.w/2, sd = st.d, sh = st.h;
+    Q([[-hw,-sd,sh],[hw,-sd,sh],[hw,0,sh],[-hw,0,sh]], '#1c1537');
+    Q([[-hw,0,0],[hw,0,0],[hw,0,sh],[-hw,0,sh]], '#0f0b22');
+    Q([[-hw,-sd,0],[-hw,0,0],[-hw,0,sh],[-hw,-sd,sh]], '#0b081c');
+    Q([[hw,-sd,0],[hw,0,0],[hw,0,sh],[hw,-sd,sh]], '#0b081c');
+    Q([[-hw*0.92,0.03,sh*0.26],[hw*0.92,0.03,sh*0.26],[hw*0.92,0.03,sh*0.76],[-hw*0.92,0.03,sh*0.76]], null, {kind:'strip'});
+    const sx = st.w*0.40, sz0 = sh + (st.screenZ||2), sz1 = sz0 + st.screenH, sy = -sd*0.80;
+    /* 舞台背墙 */
+    Q([[-hw, sy-0.08, sz0],[hw, sy-0.08, sz0],[hw, sy-0.08, sh],[-hw, sy-0.08, sh]], '#0d0a1e');
+    Q([[-sx,sy,sz1],[sx,sy,sz1],[sx,sy,sz0],[-sx,sy,sz0]], null, {kind:'screen', nrm:[0,1]});
+    /* truss */
+    const ty = -sd + 1.2, tz = sz1 + 2.4;
+    Q([[-hw-1.5,ty-0.4,tz+0.55],[hw+1.5,ty-0.4,tz+0.55],[hw+1.5,ty-0.4,tz-0.55],[-hw-1.5,ty-0.4,tz-0.55]], '#080614');
+    const bn = geo.venue.beamCount || 8;
+    for(let i=0;i<bn;i++){ lights.push({ x:-hw + (i+0.5)/bn*st.w, y:ty, z:tz, dx:0, dy:1 }); }
+    if(geo.venue.sideScreen){
+      for(const sgn of [-1,1]){
+        const cx = sgn*(hw + 6.5), y0 = ty;
+        Q([[cx-5.5,y0,14.5],[cx+5.5,y0,14.5],[cx+5.5,y0,8],[cx-5.5,y0,8]], null, {kind:'screen', nrm:[0,1]});
+      }
+    }
+    if(st.runway){
+      const rw = st.runway.w/2, rl = st.runway.len;
+      Q([[-rw,0,sh],[rw,0,sh],[rw,rl,sh],[-rw,rl,sh]], '#1c1537');
+      Q([[-rw,rl,0],[rw,rl,0],[rw,rl,sh],[-rw,rl,sh]], '#0f0b22');
+      Q([[-rw,0,0],[-rw,rl,0],[-rw,rl,sh],[-rw,0,sh]], '#1a1430');
+      Q([[rw,0,0],[rw,rl,0],[rw,rl,sh],[rw,0,sh]], '#1a1430');
+      Q([[-rw-0.02,0.1,sh+0.03],[-rw-0.02,rl-0.1,sh+0.03],[-rw-0.3,rl-0.1,sh+0.03],[-rw-0.3,0.1,sh+0.03]], null, {kind:'strip'});
+      Q([[rw+0.02,0.1,sh+0.03],[rw+0.02,rl-0.1,sh+0.03],[rw+0.3,rl-0.1,sh+0.03],[rw+0.3,0.1,sh+0.03]], null, {kind:'strip'});
+      /* runway side led bands */
+      Q([[-rw-0.03,0.4,sh*0.42],[-rw-0.03,rl-0.4,sh*0.42],[-rw-0.03,rl-0.4,sh*0.72],[-rw-0.03,0.4,sh*0.72]], null, {kind:'strip'});
+      Q([[rw+0.03,0.4,sh*0.42],[rw+0.03,rl-0.4,sh*0.42],[rw+0.03,rl-0.4,sh*0.72],[rw+0.03,0.4,sh*0.72]], null, {kind:'strip'});
+    }
+  } else {
+    const S = st.half, cy = st.cy, h = st.h;
+    Q([[-S,cy-S,h],[S,cy-S,h],[S,cy+S,h],[-S,cy+S,h]], '#1c1537');
+    Q([[-S,cy-S,0],[S,cy-S,0],[S,cy-S,h],[-S,cy-S,h]], '#0f0b22');
+    Q([[-S,cy+S,0],[S,cy+S,0],[S,cy+S,h],[-S,cy+S,h]], '#0f0b22');
+    Q([[-S,cy-S,0],[-S,cy+S,0],[-S,cy+S,h],[-S,cy-S,h]], '#0b081c');
+    Q([[S,cy-S,0],[S,cy+S,0],[S,cy+S,h],[S,cy-S,h]], '#0b081c');
+    const sz0 = h + 1.2, sz1 = sz0 + st.screenH, e = S*0.82, off = 0.15;
+    /* 前屏(朝前) */
+    Q([[-e,cy-S-off,sz1],[e,cy-S-off,sz1],[e,cy-S-off,sz0],[-e,cy-S-off,sz0]], null, {kind:'screen', nrm:[0,-1]});
+    /* 后屏 */
+    Q([[e,cy+S+off,sz1],[-e,cy+S+off,sz1],[-e,cy+S+off,sz0],[e,cy+S+off,sz0]], null, {kind:'screen', nrm:[0,1]});
+    /* 左屏 */
+    Q([[-S-off,cy+e,sz1],[-S-off,cy-e,sz1],[-S-off,cy-e,sz0],[-S-off,cy+e,sz0]], null, {kind:'screen', nrm:[-1,0]});
+    /* 右屏 */
+    Q([[S+off,cy-e,sz1],[S+off,cy+e,sz1],[S+off,cy+e,sz0],[S+off,cy-e,sz0]], null, {kind:'screen', nrm:[1,0]});
+    for(let i=0;i<16;i++){ const a = i/16*TAU; lights.push({ x:Math.cos(a)*(S+2.4), y:cy+Math.sin(a)*(S+2.4), z:sz1+2.8, dx:Math.cos(a), dy:Math.sin(a) }); }
+  }
+
+  /* heads */
+  const F = stageFocus(geo);
+  const camD = Math.hypot(sp.x-F.x, sp.y-F.y);
+  const vx = F.x-sp.x, vy = F.y-sp.y, vl = Math.hypot(vx,vy) || 1;
+  const ux = vx/vl, uy = vy/vl;
+  const cosCone = Math.cos(rad(50));
+  const headZ = state.stand ? 1.55 : 1.10;
+  const rnd = mulberry32(20261231);
+  const cand = [];
+  for(const s of geo.sections){
+    const c0 = seatPos(s, 0, 0), c1 = seatPos(s, s.rows-1, s.seats-1);
+    const mx = (c0.x+c1.x)/2, my = (c0.y+c1.y)/2;
+    const rr0 = Math.hypot(c1.x-c0.x, c1.y-c0.y)/2 + 1;
+    if(Math.hypot(mx-sp.x, my-sp.y) - rr0 > 30) continue;
+    for(let r=0;r<s.rows;r++){
+      for(let k=0;k<s.seats;k++){
+        const p = seatPos(s, r, k);
+        const dx = p.x-sp.x, dy = p.y-sp.y, d = Math.hypot(dx,dy);
+        if(d < 0.75 || d > 30) continue;
+        if(Math.hypot(p.x-F.x, p.y-F.y) > camD - 0.9) continue;
+        if((dx*ux + dy*uy)/d < cosCone) continue;
+        cand.push({ x:p.x, y:p.y, z:p.z + headZ, d });
+      }
+    }
+  }
+  cand.sort((a,b)=>a.d-b.d);
+  const hairs = ['#1b1426','#241a30','#2b1f3a','#161120','#31224a'];
+  const bodies = ['#171126','#1d1630','#241b3a','#141021'];
+  const nH = Math.min(cand.length, 1000);
+  for(let i=0;i<nH;i++){
+    const c = cand[i];
+    const r1 = rnd(), r2 = rnd(), r3 = rnd(), r4 = rnd();
+    const stickHues = [332, 305, 190, 48, 285, 340, 205];
+    prims.push({ kind:'head', x:c.x, y:c.y, z:c.z, hair:hairs[(r1*5)|0], body:bodies[(r2*4)|0],
+      phone: r4 < 0.2, stick: r3 < 0.16, stickHue: stickHues[(r3*97)%stickHues.length], phase: r1*TAU });
+  }
+  scene = { prims, lights, eye, seat:sp };
+  return scene;
+}
+
+function makeCam(W,H){
+  const ar = state.aspect;
+  const top = 66, bottom = 248;
+  const availW = Math.max(120, W - 28), availH = Math.max(100, H - top - bottom);
+  let fw = Math.min(availW, availH*ar), fh = fw/ar;
+  const fx = (W-fw)/2, fy = top + (availH-fh)/2;
+  const hfov = 2*Math.atan(Math.tan(rad(31))/state.zoom);
+  const f_px = (fw/2)/Math.tan(hfov/2);
+  const lift = state.zoom >= 2 ? 0.5 : 0;   /* 长焦拍摄时相当于把手机举高 */
+  const eye = { x: scene.eye.x, y: scene.eye.y, z: scene.eye.z + lift }, F = stageFocus(state.geo);
+  const dx = F.x-eye.x, dy = F.y-eye.y, dz = F.z-eye.z;
+  const yaw0 = Math.atan2(dx, -dy);
+  const pitch0 = Math.atan2(dz, Math.hypot(dx,dy));
+  const yaw = yaw0 + state.yawOff;
+  const pitch = clamp(pitch0 + state.pitchOff, -1.15, 1.15);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const fwd = { x: Math.sin(yaw)*cp, y: -Math.cos(yaw)*cp, z: sp };
+  const right = { x: Math.cos(yaw), y: Math.sin(yaw), z: 0 };
+  const up = { x: fwd.y*right.z - fwd.z*right.y, y: fwd.z*right.x - fwd.x*right.z, z: fwd.x*right.y - fwd.y*right.x };
+  return { eye, f:fwd, r:right, u:up, f_px, cx:fx+fw/2, cy:fy+fh/2, frame:{x:fx,y:fy,w:fw,h:fh}, hfov };
+}
+function proj(p, cam){
+  const dx = p.x-cam.eye.x, dy = p.y-cam.eye.y, dz = p.z-cam.eye.z;
+  return {
+    xc: dx*cam.r.x + dy*cam.r.y + dz*cam.r.z,
+    yc: dx*cam.u.x + dy*cam.u.y + dz*cam.u.z,
+    zc: dx*cam.f.x + dy*cam.f.y + dz*cam.f.z
+  };
+}
+function c2s(c, cam){ return [ cam.cx + cam.f_px*c.xc/c.zc, cam.cy - cam.f_px*c.yc/c.zc ]; }
+function clipNear(pts, near){
+  const out = [];
+  for(let i=0;i<pts.length;i++){
+    const a = pts[i], b = pts[(i+1)%pts.length];
+    const ain = a.zc >= near, bin = b.zc >= near;
+    if(ain) out.push(a);
+    if(ain !== bin){
+      const t = (near - a.zc)/(b.zc - a.zc);
+      out.push({ xc: a.xc + (b.xc-a.xc)*t, yc: a.yc + (b.yc-a.yc)*t, zc: near });
+    }
+  }
+  return out;
+}
+function quadScreenPath(ctx, cam, camPts){
+  const cl = clipNear(camPts, 0.25);
+  if(cl.length < 3) return null;
+  ctx.beginPath();
+  for(let i=0;i<cl.length;i++){
+    const s = c2s(cl[i], cam);
+    i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]);
+  }
+  ctx.closePath();
+  return cl;
+}
+function drawScreenContent(ctx, w, h, t, hue){
+  const g = ctx.createLinearGradient(0,0,w,h);
+  const h1 = (hue + t*10) % 360, h2 = (hue + 55 + t*10) % 360, h3 = (hue + 130 + t*10) % 360;
+  g.addColorStop(0, 'hsl(' + h1 + ',95%,56%)');
+  g.addColorStop(0.5, 'hsl(' + h2 + ',90%,46%)');
+  g.addColorStop(1, 'hsl(' + h3 + ',92%,50%)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+  /* glow orb */
+  const rg = ctx.createRadialGradient(w*0.5, h*0.42, 0, w*0.5, h*0.42, h*0.62);
+  rg.addColorStop(0, 'rgba(255,255,255,.55)');
+  rg.addColorStop(0.35, 'rgba(255,255,255,.12)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0,0,w,h);
+  /* text */
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,255,255,.96)';
+  ctx.font = '900 ' + (h*0.42) + 'px system-ui,"PingFang SC",sans-serif';
+  ctx.fillText('LIVE', w*0.5, h*0.42);
+  ctx.font = '700 ' + (h*0.11) + 'px system-ui,"PingFang SC",sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,.82)';
+  ctx.fillText('2026  CONCERT  TOUR', w*0.5, h*0.70);
+  /* equalizer */
+  const bars = 14, bw = w*0.04, gap = w*0.018;
+  const startX = w*0.5 - (bars*bw + (bars-1)*gap)/2;
+  for(let i=0;i<bars;i++){
+    const v = 0.25 + 0.75*Math.abs(Math.sin(t*3.2 + i*1.3) * Math.cos(t*1.7 + i*0.6));
+    const bh = h*0.22*v;
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.fillRect(startX + i*(bw+gap), h*0.97 - bh, bw, bh);
+  }
+}
+function drawQuadPrim(ctx, cam, p, t){
+  const cps = p.pts.map(pt => proj({ x:pt[0], y:pt[1], z:pt[2] }, cam));
+  let maxz = -1e9; for(const c of cps) maxz = Math.max(maxz, c.zc);
+  if(maxz < 0.25) return;
+  if(p.kind === 'screen'){
+    if(p.nrm){
+      let cx0=0, cy0=0;
+      for(const pt of p.pts){ cx0 += pt[0]; cy0 += pt[1]; }
+      cx0 /= 4; cy0 /= 4;
+      const vx0 = cam.eye.x - cx0, vy0 = cam.eye.y - cy0;
+      if(vx0*p.nrm[0] + vy0*p.nrm[1] <= 0.15) return;
+    }
+    const minz = Math.min(cps[0].zc, cps[1].zc, cps[2].zc, cps[3].zc);
+    let A, B, Cc, D, det = 0, ok = minz > 0.8;
+    if(ok){
+      A = c2s(cps[0], cam); B = c2s(cps[1], cam); Cc = c2s(cps[2], cam); D = c2s(cps[3], cam);
+      det = (B[0]-A[0])*(D[1]-A[1]) - (B[1]-A[1])*(D[0]-A[0]);
+      if(Math.abs(det) < 50) ok = false;
+    }
+    if(ok){
+      const cw = screenTex.width, ch = screenTex.height;
+      const flip = det < 0;
+      const P = p.pts.map(a => ({ x:a[0], y:a[1], z:a[2] }));
+      const frameArea = cam.frame.w * cam.frame.h;
+      const big = Math.abs(det) > frameArea * 0.10;
+      const cols = big ? 8 : 2, rows = big ? 4 : 1;
+      const grid = [];
+      for(let j=0;j<=rows;j++){
+        grid.push([]);
+        for(let i=0;i<=cols;i++){
+          const u = i/cols, v = j/rows;
+          const q = {
+            x: (1-u)*(1-v)*P[0].x + u*(1-v)*P[1].x + u*v*P[2].x + (1-u)*v*P[3].x,
+            y: (1-u)*(1-v)*P[0].y + u*(1-v)*P[1].y + u*v*P[2].y + (1-u)*v*P[3].y,
+            z: (1-u)*(1-v)*P[0].z + u*(1-v)*P[1].z + u*v*P[2].z + (1-u)*v*P[3].z
+          };
+          const c = proj(q, cam);
+          grid[j].push(c.zc > 0.35 ? c2s(c, cam) : null);
+        }
+      }
+      const du = cw/cols, dv = ch/rows;
+      for(let j=0;j<rows;j++){
+        for(let i=0;i<cols;i++){
+          const p00 = grid[j][i], p10 = grid[j][i+1], p11 = grid[j+1][i+1], p01 = grid[j+1][i];
+          if(!p00 || !p10 || !p11 || !p01) continue;
+          ctx.save();
+          ctx.beginPath(); ctx.moveTo(p00[0],p00[1]); ctx.lineTo(p10[0],p10[1]); ctx.lineTo(p11[0],p11[1]); ctx.lineTo(p01[0],p01[1]); ctx.closePath();
+          ctx.clip();
+          const ax = (p10[0]-p00[0])/du, ay = (p10[1]-p00[1])/du;
+          const bx = (p01[0]-p00[0])/dv, by = (p01[1]-p00[1])/dv;
+          const ox = i*du, oy = j*dv;
+          ctx.transform(ax, ay, bx, by, p00[0] - ax*ox - bx*oy, p00[1] - ay*ox - by*oy);
+          if(flip) ctx.transform(-1, 0, 0, 1, cw, 0);
+          ctx.drawImage(screenTex, 0, 0, cw, ch);
+          ctx.restore();
+        }
+      }
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.lineTo(Cc[0],Cc[1]); ctx.lineTo(D[0],D[1]); ctx.closePath(); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    /* fallback: 侧屏/近屏 → 纯色渐变 */
+    const cl = clipNear(cps, 0.25);
+    if(cl.length < 3) return;
+    const p0 = c2s(cl[0], cam);
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const c of cl){ const s = c2s(c, cam); x0=Math.min(x0,s[0]); x1=Math.max(x1,s[0]); y0=Math.min(y0,s[1]); y1=Math.max(y1,s[1]); }
+    if(!isFinite(x0+x1+y0+y1)) return;
+    ctx.beginPath();
+    for(let i=0;i<cl.length;i++){ const s = c2s(cl[i], cam); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); }
+    ctx.closePath();
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    const hh = state.geo.venue.hue;
+    g.addColorStop(0, 'hsl(' + ((hh + t*10) % 360) + ',92%,58%)');
+    g.addColorStop(0.5, 'hsl(' + ((hh + 55 + t*10) % 360) + ',88%,48%)');
+    g.addColorStop(1, 'hsl(' + ((hh + 130 + t*10) % 360) + ',90%,52%)');
+    ctx.fillStyle = g; ctx.fill();
+    return;
+  }
+  if(p.kind === 'strip' && (cps[0].zc < 0.4 || cps[1].zc < 0.4 || cps[2].zc < 0.4 || cps[3].zc < 0.4)) return;
+  const cl = clipNear(cps, 0.25);
+  if(cl.length < 3) return;
+  ctx.beginPath();
+  for(let i=0;i<cl.length;i++){ const s = c2s(cl[i], cam); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); }
+  ctx.closePath();
+  if(p.kind === 'strip'){
+    let a, b;
+    if(cps[0].zc > 0.3 && cps[1].zc > 0.3){ a = c2s(cps[0], cam); b = c2s(cps[1], cam); }
+    else {
+      let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+      for(const c of cl){ const s = c2s(c, cam); x0=Math.min(x0,s[0]); x1=Math.max(x1,s[0]); y0=Math.min(y0,s[1]); y1=Math.max(y1,s[1]); }
+      a = [x0, (y0+y1)/2]; b = [x1, (y0+y1)/2];
+    }
+    if(!isFinite(a[0]+a[1]+b[0]+b[1])){ ctx.fillStyle = '#b06bff'; ctx.fill(); return; }
+    const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
+    g.addColorStop(0, '#ff2e88'); g.addColorStop(0.5, '#b06bff'); g.addColorStop(1, '#22e3ff');
+    ctx.fillStyle = g; ctx.fill();
+    return;
+  }
+  ctx.fillStyle = p.fill || '#111'; ctx.fill();
+}
+function drawHeadPrim(ctx, cam, h, t){
+  const c = proj(h, cam);
+  if(c.zc < 0.4) return;
+  const s = c2s(c, cam);
+  if(s[0] < -80 || s[0] > c3d.clientWidth + 80 || s[1] < -80 || s[1] > c3d.clientHeight + 80) return;
+  const R = cam.f_px * 0.105 / c.zc;
+  if(R < 0.4) return;
+  const bob = Math.sin(t*1.8 + h.phase) * R * 0.12;
+  const x = s[0], y = s[1] + bob;
+  /* shoulders */
+  ctx.fillStyle = h.body;
+  ctx.beginPath(); ctx.ellipse(x, y + R*1.85, R*2.05, R*1.35, 0, 0, TAU); ctx.fill();
+  /* head */
+  ctx.fillStyle = h.hair;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  /* rim light */
+  if(R > 1.6){
+    ctx.strokeStyle = 'rgba(255,130,200,.30)'; ctx.lineWidth = Math.max(1, R*0.16);
+    ctx.beginPath(); ctx.arc(x, y, R*0.93, -2.5, -0.75); ctx.stroke();
+  }
+  /* phone */
+  if(h.phone && state.phones && R > 1.6){
+    const pw = R*0.8, ph = R*1.45, px = x + R*0.5, py = y - R*2.95;
+    ctx.fillStyle = 'rgba(160,210,255,.12)';
+    ctx.fillRect(px - pw*0.35, py - ph*0.35, pw*1.7, ph*1.7);
+    ctx.fillStyle = 'rgba(190,222,255,.82)';
+    rr(ctx, px, py, pw, ph, Math.min(2, pw*0.35)); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.fillRect(px + pw*0.16, py + ph*0.12, pw*0.68, ph*0.7);
+  }
+  /* light stick */
+  if(h.stick && state.sticks && R > 1.6){
+    const sx = x - R*1.9, sy = y - R*0.7, ex = sx - R*0.3, ey = y - R*3.2;
+    const hue = h.stickHue;
+    ctx.strokeStyle = 'hsla(' + hue + ',100%,66%,.16)'; ctx.lineWidth = R*0.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = 'hsla(' + hue + ',100%,82%,.92)'; ctx.lineWidth = R*0.2;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+  }
+}
+
+function draw3D(t){
+  const W = c3d.clientWidth, H = c3d.clientHeight;
+  if(!W || !H) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  if(c3d.width !== Math.round(W*dpr) || c3d.height !== Math.round(H*dpr)){
+    c3d.width = Math.round(W*dpr); c3d.height = Math.round(H*dpr);
+  }
+  const ctx = ctx3d;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const geo = state.geo, st = geo.stage, f = geo.venue.field, hue = geo.venue.hue;
+
+  /* bg */
+  const bg = ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#06040f'); bg.addColorStop(0.5,'#0d0922'); bg.addColorStop(1,'#05040b');
+  ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+
+  const cam = makeCam(W,H);
+  drawScreenContent(screenTexCtx, screenTex.width, screenTex.height, t, hue);
+  const F = stageFocus(geo);
+  const fcam = proj(F, cam);
+  if(fcam.zc > 0.5){
+    const fs = c2s(fcam, cam);
+    const rg = ctx.createRadialGradient(fs[0], fs[1], 0, fs[0], fs[1], cam.frame.w*0.8);
+    rg.addColorStop(0, 'hsla(' + hue + ',95%,62%,.40)');
+    rg.addColorStop(0.4, 'hsla(' + ((hue+40)%360) + ',90%,52%,.14)');
+    rg.addColorStop(1, 'hsla(0,0%,0%,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0,0,W,H);
+  }
+
+  /* floor */
+  const fl = [
+    [-Math.max(geo.outerA, f.w/2)+1, -st.d-3, -0.02],
+    [ Math.max(geo.outerA, f.w/2)-1, -st.d-3, -0.02],
+    [ Math.max(geo.outerA, f.w/2)-1, geo.C + Math.max(geo.outerB, f.len/2)+2, -0.02],
+    [-Math.max(geo.outerA, f.w/2)+1, geo.C + Math.max(geo.outerB, f.len/2)+2, -0.02]
+  ].map(p=>proj(p, cam));
+  if(quadScreenPath(ctx, cam, fl)){ ctx.fillStyle = '#080614'; ctx.fill(); }
+  /* field */
+  const fq = [[-f.w/2, f.start, -0.01],[f.w/2, f.start, -0.01],[f.w/2, f.start+f.len, -0.01],[-f.w/2, f.start+f.len, -0.01]].map(p=>proj(p, cam));
+  if(quadScreenPath(ctx, cam, fq)){ ctx.fillStyle = 'rgba(124,92,255,.055)'; ctx.fill(); }
+  /* grid */
+  ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
+  for(let gy = f.start; gy <= f.start+f.len+0.01; gy += 4){
+    const a = proj({x:-f.w/2, y:gy, z:-0.005}, cam), b = proj({x:f.w/2, y:gy, z:-0.005}, cam);
+    if(a.zc > 0.3 && b.zc > 0.3){ const sa = c2s(a,cam), sb = c2s(b,cam); ctx.beginPath(); ctx.moveTo(sa[0],sa[1]); ctx.lineTo(sb[0],sb[1]); ctx.stroke(); }
+  }
+  for(let gx = -f.w/2; gx <= f.w/2+0.01; gx += 4){
+    const a = proj({x:gx, y:f.start, z:-0.005}, cam), b = proj({x:gx, y:f.start+f.len, z:-0.005}, cam);
+    if(a.zc > 0.3 && b.zc > 0.3){ const sa = c2s(a,cam), sb = c2s(b,cam); ctx.beginPath(); ctx.moveTo(sa[0],sa[1]); ctx.lineTo(sb[0],sb[1]); ctx.stroke(); }
+  }
+
+  /* sort primitives by depth */
+  const list = scene.prims.map(p=>{
+    if(p.kind === 'head'){ const c = proj(p, cam); return { p, z:c.zc }; }
+    let sum = 0, n = 0, maxz = -1e9;
+    for(const pt of p.pts){ const c = proj({ x:pt[0], y:pt[1], z:pt[2] }, cam); sum += c.zc; n++; maxz = Math.max(maxz, c.zc); }
+    return { p, z: maxz < 0.3 ? -1e9 : sum/n };
+  }).filter(o=>o.z > -1e8);
+  list.sort((a,b)=>b.z - a.z);
+  for(const o of list){
+    if(o.p.kind === 'head') drawHeadPrim(ctx, cam, o.p, t);
+    else drawQuadPrim(ctx, cam, o.p, t);
+  }
+
+  /* beams + light dots */
+  ctx.globalCompositeOperation = 'lighter';
+  for(let i=0;i<scene.lights.length;i++){
+    const L = scene.lights[i];
+    const hh = (hue + i*29 + t*34) % 360;
+    const sw = Math.sin(t*0.8 + i*1.7)*0.9;
+    const p1 = proj(L, cam);
+    const dx0 = L.dx || 0, dy0 = L.dy || 1;
+    const bx = L.x + dx0*15 - dy0*sw*9, by = L.y + dy0*15 + dx0*sw*9, bz = L.z + 22;
+    const px = -dy0, py = dx0;
+    const p2 = proj({x:bx-px*2.6, y:by-py*2.6, z:bz}, cam);
+    const p3 = proj({x:bx+px*2.6, y:by+py*2.6, z:bz}, cam);
+    if(p1.zc > 0.4 && p2.zc > 0.4 && p3.zc > 0.4){
+      const s1 = c2s(p1,cam), s2 = c2s(p2,cam), s3 = c2s(p3,cam);
+      const g = ctx.createLinearGradient(s1[0], s1[1], (s2[0]+s3[0])/2, (s2[1]+s3[1])/2);
+      g.addColorStop(0, 'hsla(' + hh + ',100%,68%,.36)');
+      g.addColorStop(0.5, 'hsla(' + hh + ',100%,62%,.12)');
+      g.addColorStop(1, 'hsla(' + hh + ',100%,60%,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(s1[0],s1[1]); ctx.lineTo(s2[0],s2[1]); ctx.lineTo(s3[0],s3[1]); ctx.closePath(); ctx.fill();
+    }
+    if(p1.zc > 0.4){
+      const s1 = c2s(p1,cam);
+      const R = Math.max(1.6, cam.f_px*0.42/p1.zc);
+      const rg = ctx.createRadialGradient(s1[0], s1[1], 0, s1[0], s1[1], R*3.2);
+      rg.addColorStop(0, 'hsla(' + hh + ',100%,92%,.95)');
+      rg.addColorStop(0.3, 'hsla(' + hh + ',100%,68%,.55)');
+      rg.addColorStop(1, 'hsla(0,0%,0%,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(s1[0], s1[1], R*3.2, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  /* frame mask */
+  const fr = cam.frame;
+  ctx.beginPath(); ctx.rect(0,0,W,H); ctx.rect(fr.x, fr.y, fr.w, fr.h);
+  ctx.fillStyle = 'rgba(4,3,10,.62)'; ctx.fill('evenodd');
+  /* thirds */
+  ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
+  for(let i=1;i<3;i++){
+    ctx.beginPath(); ctx.moveTo(fr.x + fr.w*i/3, fr.y); ctx.lineTo(fr.x + fr.w*i/3, fr.y+fr.h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(fr.x, fr.y + fr.h*i/3); ctx.lineTo(fr.x+fr.w, fr.y + fr.h*i/3); ctx.stroke();
+  }
+  /* border + corners */
+  ctx.strokeStyle = 'rgba(255,255,255,.82)'; ctx.lineWidth = 1.4;
+  ctx.strokeRect(fr.x+0.5, fr.y+0.5, fr.w-1, fr.h-1);
+  ctx.strokeStyle = 'rgba(34,227,255,.9)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  const cl = 13;
+  const corners = [[fr.x,fr.y,1,1],[fr.x+fr.w,fr.y,-1,1],[fr.x,fr.y+fr.h,1,-1],[fr.x+fr.w,fr.y+fr.h,-1,-1]];
+  for(const [cx,cy,dx,dy] of corners){
+    ctx.beginPath(); ctx.moveTo(cx+dx*cl, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy+dy*cl); ctx.stroke();
+  }
+  /* label */
+  ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const lab = state.aspectLabel + ' · ' + state.zoom + '× 手机取景';
+  const lw = ctx.measureText(lab).width + 16;
+  ctx.fillStyle = 'rgba(6,4,14,.62)';
+  rr(ctx, fr.x + 6, fr.y + 6, lw, 22, 8); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.88)';
+  ctx.fillText(lab, fr.x + 14, fr.y + 11);
+  if(state.zoom >= 5){
+    ctx.fillStyle = 'rgba(255,201,77,.95)';
+    ctx.textAlign = 'right';
+    ctx.fillText('长焦模式', fr.x + fr.w - 14, fr.y + 11);
+  }
+}
+
+/* ============================================================
+   METRICS UI
+============================================================ */
+function updateMetrics(){
+  const m = getMetrics();
+  /* person ratio from current zoom/aspect */
+  const W = c3d.clientWidth, H = c3d.clientHeight;
+  const ar = state.aspect, top = 66, bottom = 248;
+  const availW = Math.max(120, W-28), availH = Math.max(100, H-top-bottom);
+  let fw = Math.min(availW, availH*ar); let fh = fw/ar;
+  const hfov = 2*Math.atan(Math.tan(rad(31))/state.zoom);
+  const vfov = 2*Math.atan((fh/2)/((fw/2)/Math.tan(hfov/2)));
+  const personPct = (1.7/m.dist)/(2*Math.tan(vfov/2))*100;
+
+  $('mDist').textContent = Math.round(m.dist);
+  $('mAngle').textContent = Math.round(m.dev) + '°';
+  $('mPerson').textContent = personPct < 10 ? personPct.toFixed(1)+'%' : Math.round(personPct)+'%';
+  $('mOcc').textContent = m.occLevel;
+  $('mOccBox').classList.toggle('warn', m.occLevel !== '低');
+  $('scoreNum').textContent = m.score;
+  $('scoreLabel').textContent = m.label;
+  $('scoreDesc').textContent = m.desc;
+  $('scoreRing').style.background = 'conic-gradient(#ff2e88 0deg, #7c5cff ' + (m.score*3.6) + 'deg, rgba(255,255,255,.1) ' + (m.score*3.6) + 'deg)';
+  $('vSeat').textContent = seatLabel();
+  $('vSub').textContent = state.geo.venue.name + ' · ' + LAYOUT_NAME[state.layout] + (state.stand ? ' · 站姿' : ' · 坐姿');
+}
+
+/* ============================================================
+   VIEW CONTROL
+============================================================ */
+function enterView(){
+  state.yawOff = 0; state.pitchOff = 0;
+  buildScene();
+  $('page-pick').classList.remove('active');
+  $('page-view').classList.add('active');
+  state.viewActive = true;
+  updateMetrics();
+  const hint = $('vHint');
+  hint.style.opacity = '1';
+  clearTimeout(enterView._t);
+  enterView._t = setTimeout(()=>{ hint.style.opacity = '0'; }, 3600);
+  if(!enterView._started){ enterView._started = true; requestAnimationFrame(loop); }
+}
+function exitView(){
+  state.viewActive = false;
+  $('page-view').classList.remove('active');
+  $('page-pick').classList.add('active');
+  setTimeout(drawMap, 60);
+  setTimeout(drawMap, 320);
+}
+let lastT = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  if(!state.viewActive) return;
+  if(now - lastT < 30) return;
+  lastT = now;
+  draw3D(now/1000);
+}
+
+/* zoom seg */
+$('zoomSeg').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  state.zoom = +b.dataset.z;
+  $('zoomSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+  updateMetrics();
+});
+/* aspect seg */
+$('arSeg').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  state.aspect = +b.dataset.ar;
+  state.aspectLabel = b.textContent;
+  $('arSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+  updateMetrics();
+});
+/* pose seg */
+$('poseSeg').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  state.stand = b.dataset.pose === 'stand';
+  $('poseSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+  buildScene(); updateMetrics();
+});
+$('tgPhone').onclick = ()=>{
+  state.phones = !state.phones;
+  $('tgPhone').classList.toggle('on', state.phones);
+};
+$('tgStick').onclick = ()=>{
+  state.sticks = !state.sticks;
+  $('tgStick').classList.toggle('on', state.sticks);
+};
+$('btnBack').onclick = exitView;
+$('btnReset').onclick = ()=>{
+  state.yawOff = 0; state.pitchOff = 0;
+  $('btnReset').animate([{transform:'rotate(0)'},{transform:'rotate(-360deg)'}],{duration:420});
+};
+$('btnEnter').onclick = enterView;
+
+/* drag look */
+let drag = null;
+function dragStart(x, y, id){ drag = { x, y, id }; }
+function dragMove(x, y, id){
+  if(!drag || id !== drag.id) return;
+  const dx = x - drag.x, dy = y - drag.y;
+  drag.x = x; drag.y = y;
+  state.yawOff = clamp(state.yawOff - dx*0.0034, -1.5, 1.5);
+  state.pitchOff = clamp(state.pitchOff + dy*0.0030, -0.55, 0.7);
+}
+if(window.PointerEvent){
+  c3d.addEventListener('pointerdown', e=>{ dragStart(e.clientX, e.clientY, e.pointerId); try{ c3d.setPointerCapture(e.pointerId); }catch(_){} });
+  c3d.addEventListener('pointermove', e=>dragMove(e.clientX, e.clientY, e.pointerId));
+  c3d.addEventListener('pointerup', ()=>{ drag = null; });
+  c3d.addEventListener('pointercancel', ()=>{ drag = null; });
+} else {
+  c3d.addEventListener('touchstart', e=>{ const t = e.touches[0]; dragStart(t.clientX, t.clientY, t.identifier); e.preventDefault(); }, {passive:false});
+  c3d.addEventListener('touchmove', e=>{ const t = e.touches[0]; dragMove(t.clientX, t.clientY, t.identifier); e.preventDefault(); }, {passive:false});
+  c3d.addEventListener('touchend', ()=>{ drag = null; });
+  c3d.addEventListener('mousedown', e=>dragStart(e.clientX, e.clientY, 'm'));
+  c3d.addEventListener('mousemove', e=>dragMove(e.clientX, e.clientY, 'm'));
+  c3d.addEventListener('mouseup', ()=>{ drag = null; });
+}
+c3d.addEventListener('dblclick', ()=>{ state.yawOff = 0; state.pitchOff = 0; });
+
+/* resize */
+let rszT = 0;
+window.addEventListener('resize', ()=>{
+  clearTimeout(rszT);
+  rszT = setTimeout(()=>{ if(!state.viewActive) drawMap(); updateMetrics(); }, 120);
+});
+
+/* ============================================================
+   BOOT
+============================================================ */
+function boot(){
+  renderVenueRow();
+  renderLayoutSeg();
+  rebuild(true);
+  drawMap();
+  updateMetrics();
+}
+boot();
+window.__dbg = { state, get scene(){ return scene; }, buildScene, makeCam, proj, c2s, stageFocus };
+
+})();
+</script>
+</body>
+</html>
